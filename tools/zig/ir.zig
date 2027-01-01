@@ -20,16 +20,16 @@ pub fn encodeReturnI32(value: i32, output: *[6]u8) void {
     output[5] = 0xC3;
 }
 pub fn formatHex(bytes: []const u8, output: []u8) IrError!usize {
-    const needed = bytes.len * 3;
+    const needed = if (bytes.len == 0) 0 else bytes.len * 3 - 1;
     if (output.len < needed) return error.OutputTooSmall;
     const digits = "0123456789ABCDEF";
     for (bytes, 0..) |byte, index| {
         const at = index * 3;
         output[at] = digits[byte >> 4];
         output[at + 1] = digits[byte & 0x0F];
-        output[at + 2] = if (index + 1 == bytes.len) 0 else ' ';
+        if (index + 1 != bytes.len) output[at + 2] = ' ';
     }
-    return if (needed == 0) 0 else needed - 1;
+    return needed;
 }
 test "i32 return emits deterministic x86-64 bytes" {
     var bytes: [6]u8 = undefined;
