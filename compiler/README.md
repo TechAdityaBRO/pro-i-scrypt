@@ -1,51 +1,49 @@
-# Compiler architecture
+# Compiler and runtime architecture
 
-Pro I Scrypt is a staged, multi-language compiler project. Each language has a bounded responsibility and communicates through documented data structures rather than duplicated compiler logic.
+Pro I Scrypt's target core is divided into three cooperating layers. These are architecture ownership targets, not measured source-code percentages:
 
-| Language | Responsibility | Status |
-| --- | --- | --- |
-| C17 | Portable lexer and command-line bootstrap | Implemented |
-| Rust | Validated source spans and structured diagnostics | Initial tested compiler-core crate |
-| Zig | Checked source spans, first typed-IR/code-emission primitives and HEX rendering | Initial tested modules |
-| Ada | Identifier validation and basic type-compatibility rules | Initial tested modules |
-| Mojo | Checked i32 constant-folding arithmetic | Prototype; optional local test |
-| x86-64 assembly | Target-specific ABI primitives and instruction-set target | Initial smoke test; Zig emits a tiny x86-64 function body |
-| Blood | Long-term self-hosted compiler implementation and pass architecture | Licensed reference snapshot; not yet integrated |
-| Rattle | Contract-oriented IR/type-system research reference | Licensed reference snapshot; not yet integrated |
+| Core layer | Target share | Responsibility | Current status |
+| --- | ---: | --- | --- |
+| Rust core | 40% | Runtime orchestration, shared interfaces, diagnostics and backend policy | Initial tested runtime crate |
+| Blood | 30% | Front end, semantic analysis and compiler transformations | Small licensed reference snapshot only |
+| Rattle | 30% | Typed IR, contracts, invariants and validation | Small licensed reference snapshot only |
+
+C17, Zig, Ada and x86-64 Assembly remain supporting/bootstrap and target-specific components. Mojo remains an optional numeric prototype. They do not change the 40/30/30 ownership target.
+
+## Runtime core and backend selection
+
+The Rust crate is named `proisc-core`. It is not intended to become a Rust-written replacement for Blood or Rattle. It owns backend-neutral runtime policy and shared support types.
+
+Its compute selector chooses CPU for empty or small workloads and chooses the Triton GPU path only when both Triton and a compatible GPU are reported available and the workload meets the configured threshold. This is a conservative policy primitive; device discovery and cross-language runtime wiring are future integration work.
+
+## Blood layer
+
+Blood is intended to own the language front end, semantic analysis and compiler transformation passes. The current `vendor/blood/nodes.blood` is a licensed upstream reference snapshot, not a complete Pro I Scrypt front end. It is not compiled by current CI. Integration must preserve the upstream MIT license and keep Blood source in the Blood language.
+
+## Rattle layer
+
+Rattle is intended to own typed intermediate representation, contracts and invariants used to validate transformations. The current `vendor/rattle/span.rt` is a licensed upstream reference snapshot, not a complete Pro I Scrypt IR or proof pipeline. It depends on Rattle's AnTT specification environment and is not compiled by current CI. Integration must preserve Apache-2.0 notices and keep Rattle source in the Rattle language.
+
+## Triton GPU backend
+
+Triton is an external GPU-kernel compiler/runtime, not a fourth language share and not a replacement for the Blood/Rattle compiler layers. The first adapter prototype is `tools/triton/proisc_triton.py`.
+
+The vector-add kernel uses a tiled SPMD launch, masks the final partial tile, and avoids out-of-bounds loads/stores. The wrapper validates equal shapes, same device and dtype, and a power-of-two block size. CPU tensors, small workloads, unsupported dtypes, or missing Triton/GPU support use PyTorch's normal addition fallback.
+
+Install a compatible PyTorch and Triton stack for the target system. GPU execution depends on the installed Triton build and compatible hardware/runtime. The ordinary CI job runs CPU-only validation tests; it does not claim a real GPU execution test. A hardware-enabled runner and numerical/performance tests are required before calling this production-ready.
 
 ## Pipeline direction
 
-Pro I Scrypt source -> C bootstrap lexer -> Rust source-location/diagnostic core -> Zig parser/typed IR -> Ada semantic rules -> Mojo numeric-folding experiments -> Blood-inspired compiler passes -> x86-64 code generation -> HEX inspection -> object/link stage.
+Pro I Scrypt source -> Blood front end and semantic passes -> Rattle typed IR/contracts -> Rust runtime coordination -> CPU or Triton GPU execution backend -> target-specific code/runtime.
 
-This is a staged target architecture, not a claim that the complete pipeline is already wired end-to-end. The current Zig codegen primitive emits only a function returning one signed 32-bit constant (mov eax, imm32; ret). It does not yet parse source, link an executable, or implement general arithmetic. The Rust crate provides reusable source-span and diagnostic primitives. The Mojo module demonstrates checked i32 constant folding but is not yet connected to Rust, Zig, or the executable compiler.
+This is the target architecture, not a claim that the complete pipeline is already connected. The existing C lexer, Zig codegen primitive and Ada rules remain separate early foundations until their migration or adapter boundaries are designed and tested.
 
-## Rust core
+## Correctness requirements
 
-The dependency-free crate in compiler/rust defines validated half-open byte spans and structured diagnostics. Spans are checked against the source byte length at construction, and diagnostics carry severity, code, message, and an optional span. Run its formatting, tests, and lint checks using the commands in the root README.
-
-## Mojo prototype
-
-The tools/mojo module widens i32 operands to i64 before add/subtract/multiply and separately checks whether the result fits in signed i32. This is a correctness-first prototype, not yet a performance claim or a production optimizer pass. Run it with a current Mojo SDK using:
-
-    mojo run tools/mojo/constant_fold.mojo
-
-## Blood and Rattle
-
-Blood informs the long-term self-hosting and compiler-pass architecture. Rattle informs contract-oriented reasoning and explicit IR invariants. The small upstream snapshots and required license/notice files are in vendor/; they are references, not build dependencies. No upstream source is compiled as part of Pro I Scrypt.
-
-## Correctness principles
-
-- Check source offsets and size arithmetic before use.
-- Represent source spans as half-open ranges: [start, end).
-- Reject invalid IR operands and unsupported operations.
-- Keep target-specific assembly behind a documented ABI.
-- Preserve upstream copyright/license notices.
-- Do not claim native executable generation or self-hosting until end-to-end tests prove it.
-
-## Current Zig codegen primitive
-
-Run: zig test tools/zig/ir.zig
-
-The tested primitive encodes a signed 32-bit return value into x86-64 bytes and renders a deterministic uppercase HEX dump. Example for 42: B8 2A 00 00 00 C3.
-
-This is a machine-code encoding test, not yet a complete compiler command.
+- Keep CPU execution available when no compatible GPU is present.
+- Never dispatch empty or small workloads to the GPU by default.
+- Validate tensor shape, dtype, device and launch block size before dispatch.
+- Mask tail elements in tiled GPU kernels.
+- Keep Blood and Rattle source in their respective languages and preserve licenses.
+- Do not claim GPU speedups without benchmarks on named supported hardware.
+- Do not claim full language integration until end-to-end compiler tests prove it.
