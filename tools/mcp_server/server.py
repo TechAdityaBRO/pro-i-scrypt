@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import tempfile
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -52,11 +51,13 @@ def compiler_status() -> str:
 @mcp.tool()
 def build_project() -> str:
     """Configure and build the C/Assembly bootstrap in Release mode."""
-    return json.dumps(_run([
+    configure = _run([
         "cmake", "-S", ".", "-B", "build-mcp", "-DCMAKE_BUILD_TYPE=Release"
-    ]) | {"configure": True}, indent=2) + "\n" + json.dumps(
-        _run(["cmake", "--build", "build-mcp", "--parallel"]), indent=2
-    )
+    ])
+    if configure["exit_code"] != 0:
+        return json.dumps({"configure": configure, "build": "skipped because configure failed"}, indent=2)
+    build = _run(["cmake", "--build", "build-mcp", "--parallel"])
+    return json.dumps({"configure": configure, "build": build}, indent=2)
 
 
 @mcp.tool()
@@ -79,13 +80,11 @@ def benchmark_lexer(lines: int = 50000) -> str:
     executable = ROOT / "build-mcp" / "proisc"
     if not executable.is_file():
         raise RuntimeError("build_project must succeed before benchmark_lexer")
-    with tempfile.TemporaryDirectory(prefix="proisc-mcp-bench-") as directory:
-        source = Path(directory) / "input.proisc"
-        source.write_bytes(b"let value = 42;\n" * lines)
-        return json.dumps(_run([
-            "python3", "benchmarks/measure_cli.py",
-            "--executable", str(executable), "--repeat", str(lines),
-        ]), indent=2)
+    result = _run([
+        "python3", "benchmarks/measure_cli.py",
+        "--executable", str(executable), "--repeat", str(lines),
+    ])
+    return json.dumps(result, indent=2)
 
 
 if __name__ == "__main__":
