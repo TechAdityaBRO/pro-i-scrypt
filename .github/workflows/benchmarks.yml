@@ -25,20 +25,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          mkdir -p benchmark-results
+          python3 - <<'PY' | tee benchmark-results/build-times.json
           import json, subprocess, time
           commands = {
               "cmake_configure": ["cmake", "-S", ".", "-B", "build-bench", "-DCMAKE_BUILD_TYPE=Release"],
               "cmake_build": ["cmake", "--build", "build-bench", "--parallel"],
               "rust_release_build": ["cargo", "build", "--manifest-path", "compiler/rust/Cargo.toml", "--release"],
           }
-          results = {}
+          results = {"benchmark": "build-time", "runner": "github-hosted-ubuntu-latest"}
           for name, command in commands.items():
               start = time.perf_counter()
               subprocess.run(command, check=True)
               results[name + "_seconds"] = round(time.perf_counter() - start, 4)
           print(json.dumps(results, indent=2))
           PY
+      - name: Upload build-time report
+        uses: actions/upload-artifact@v4
+        with:
+          name: proisc-build-time-${{ github.run_id }}
+          path: benchmark-results/build-times.json
+          if-no-files-found: error
+          retention-days: 90
 
   runtime-throughput:
     name: 2 - Runtime throughput baseline
@@ -52,7 +60,16 @@ jobs:
       - name: Build CLI
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
       - name: Measure lexer throughput
-        run: python3 benchmarks/measure_cli.py --executable build/proisc --repeat 50000
+        run: |
+          mkdir -p benchmark-results
+          python3 benchmarks/measure_cli.py --executable build/proisc --repeat 50000 | tee benchmark-results/lexer-throughput.json
+      - name: Upload lexer benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: proisc-lexer-throughput-${{ github.run_id }}
+          path: benchmark-results/lexer-throughput.json
+          if-no-files-found: error
+          retention-days: 90
 
   memory-and-binary:
     name: 3 - Memory and binary-size baseline
@@ -65,15 +82,32 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
       - name: Build CLI
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
-      - name: Report executable size
+      - name: Measure memory and binary size
         run: |
-          stat --printf='proisc_binary_bytes=%s\n' build/proisc
-          size build/proisc
-      - name: Measure peak resident memory
-        run: |
+          set -euo pipefail
+          mkdir -p benchmark-results
           python3 -c "from pathlib import Path; Path('bench-input.proisc').write_bytes(b'let value = 42;\\n' * 50000)"
-          /usr/bin/time -v build/proisc --tokens bench-input.proisc >/dev/null
+          /usr/bin/time -f '%M' -o benchmark-results/peak-rss-kb.txt build/proisc --check bench-input.proisc
+          python3 - <<'PY' | tee benchmark-results/memory-and-binary.json
+          import json, pathlib
+          binary = pathlib.Path("build/proisc")
+          peak_rss_kb = int(pathlib.Path("benchmark-results/peak-rss-kb.txt").read_text().strip())
+          print(json.dumps({
+              "benchmark": "memory-and-binary",
+              "binary_bytes": binary.stat().st_size,
+              "peak_rss_kb": peak_rss_kb,
+              "measurement_mode": "quiet --check CLI path",
+              "input_bytes": pathlib.Path("bench-input.proisc").stat().st_size
+          }, indent=2))
+          PY
           rm -f bench-input.proisc
+      - name: Upload memory and binary report
+        uses: actions/upload-artifact@v4
+        with:
+          name: proisc-memory-binary-${{ github.run_id }}
+          path: benchmark-results/memory-and-binary.json
+          if-no-files-found: error
+          retention-days: 90
 
   gpu:
     name: 4 - Triton GPU availability and backend validation
@@ -89,15 +123,22 @@ jobs:
           python-version: "3.12"
       - name: Run CPU-safe Triton wrapper validation
         run: python -m unittest discover -s tests/gpu -v
-      - name: Report real GPU execution availability
+      - name: Record GPU availability
         run: |
+          mkdir -p benchmark-results
           if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
-            echo "A CUDA device is visible. A real kernel run still requires compatible PyTorch and Triton packages."
-            echo "GPU detected; kernel execution is not claimed by this CPU-only hosted job." >> "$GITHUB_STEP_SUMMARY"
+            printf '{"gpu_detected":true,"kernel_executed":false,"note":"GPU detected; this job does not install or execute the Triton kernel."}\\n' | tee benchmark-results/gpu-status.json
           else
-            echo "SKIPPED: GitHub-hosted runner has no supported GPU; CPU fallback and validation tests passed."
-            echo "GPU kernel benchmark: SKIPPED (no supported GPU runner)." >> "$GITHUB_STEP_SUMMARY"
+            printf '{"gpu_detected":false,"kernel_executed":false,"status":"skipped","reason":"No supported GPU runner"}\\n' | tee benchmark-results/gpu-status.json
           fi
+          cat benchmark-results/gpu-status.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload GPU status report
+        uses: actions/upload-artifact@v4
+        with:
+          name: proisc-gpu-status-${{ github.run_id }}
+          path: benchmark-results/gpu-status.json
+          if-no-files-found: error
+          retention-days: 90
 
   correctness:
     name: 5 - Cross-component correctness
