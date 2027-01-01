@@ -65,7 +65,7 @@ jobs:
           gnatmake -gnat2022 -I../compiler/ada -o test_type_rules ../compiler/ada/test_type_rules.adb
           ./test_type_rules
 
-  rust:
+  rust-core:
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git for SHA-256 repository
@@ -78,7 +78,19 @@ jobs:
           components: clippy, rustfmt
       - name: Check formatting
         run: cargo fmt --manifest-path compiler/rust/Cargo.toml -- --check
-      - name: Run Rust tests
+      - name: Run core tests
         run: cargo test --manifest-path compiler/rust/Cargo.toml
       - name: Run Clippy
         run: cargo clippy --manifest-path compiler/rust/Cargo.toml --all-targets -- -D warnings
+
+  triton-backend-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Triton backend input and launch configuration
+        run: python -m unittest discover -s tests/gpu -v
