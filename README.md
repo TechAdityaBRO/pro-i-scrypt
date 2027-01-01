@@ -20,6 +20,22 @@ Triton is the optional GPU-kernel compiler/runtime used by Pro I Scrypt. The fir
 
 Install a compatible PyTorch and Triton environment for your platform, then call `vector_add(x, y)` from Python. GPU execution requires a compatible Linux GPU stack supported by the installed Triton build. The standard CI suite validates argument and launch-configuration checks without requiring a GPU; it does not claim that a GPU kernel has been executed in CI.
 
+## AI developer integration
+
+The repository includes three reusable agent skills under `.agents/skills/`:
+
+- `proisc-compiler-optimization`: performance work and fair benchmark methodology.
+- `proisc-gpu-triton`: GPU kernel correctness, dispatch and measurement.
+- `proisc-ai-mcp`: safe AI-assisted build, test and benchmark workflows.
+
+A constrained MCP server is provided in `tools/mcp_server/`. Install it with:
+
+```sh
+python3 -m pip install -r tools/mcp_server/requirements.txt
+```
+
+The root `.mcp.json` registers the server for compatible clients. It exposes compiler status, build, core tests and lexer benchmark tools; it deliberately does not expose arbitrary shell execution.
+
 ## Existing language/tooling foundations
 
 - C17: portable lexer and command-line bootstrap.
@@ -52,7 +68,7 @@ Rust runtime core:
     cargo test --manifest-path compiler/rust/Cargo.toml
     cargo clippy --manifest-path compiler/rust/Cargo.toml --all-targets -- -D warnings
 
-Triton backend validation (CPU-only):
+Quiet lexer validation (no token-output formatting):\n    build/proisc --check source.proisc\n\nTriton backend validation (CPU-only):
     python -m unittest discover -s tests/gpu -v
 
 Mojo prototype:
