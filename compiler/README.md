@@ -5,36 +5,35 @@ Pro I Scrypt is a staged, multi-language compiler project. Each language has a b
 | Language | Responsibility | Status |
 | --- | --- | --- |
 | C17 | Portable lexer and command-line bootstrap | Implemented |
-| Zig | Checked compiler utilities, beginning with source spans | Initial module and tests |
-| Ada | Semantic-analysis support, beginning with identifier validation | Initial module and test |
-| x86-64 assembly | Target-specific backend primitives | Initial ABI smoke test |
-| Blood | Planned self-hosted compiler implementation | Architecture study; not implemented here |
+| Zig | Checked source spans, first typed-IR/code-emission primitives and HEX rendering | Initial tested modules |
+| Ada | Identifier validation and basic type-compatibility rules | Initial tested modules |
+| x86-64 assembly | Target-specific ABI primitives and instruction-set target | Initial smoke test; Zig emits a tiny x86-64 function body |
+| Blood | Long-term self-hosted compiler implementation and pass architecture | Licensed reference snapshot; not yet integrated |
+| Rattle | Contract-oriented IR/type-system research reference | Licensed reference snapshot; not yet integrated |
 
 ## Pipeline direction
 
-Source -> lexer and source utilities -> parser and syntax tree -> semantic analysis -> typed IR -> Blood self-hosted compiler passes -> target backend -> object file and linker.
+Pro I Scrypt source -> C bootstrap lexer -> Zig parser/typed IR -> Ada semantic rules -> Blood-inspired compiler passes -> x86-64 code generation -> HEX inspection -> object/link stage.
 
-The boundary between C, Zig, Ada, and Blood will be refined as the parser and intermediate representation are developed. A versioned, language-neutral IR is required before compiler components exchange typed program data.
+This is a staged target architecture, not a claim that the complete pipeline is already wired end-to-end. The current Zig codegen primitive emits only a function returning one signed 32-bit constant (mov eax, imm32; ret). It does not yet parse source, link an executable, or implement general arithmetic. The IR module and machine-code byte sequence are covered by Zig tests.
 
-## Blood research
+## Blood and Rattle
 
-Blood is an architectural reference for self-hosting, explicit ownership, verification, and staged compiler passes. This project does not copy Blood source files. Future implementation will be original code based on Pro I Scrypt's own language and data-model decisions.
+Blood informs the long-term self-hosting and compiler-pass architecture. Rattle informs contract-oriented reasoning and explicit IR invariants. The small upstream snapshots and required license/notice files are in vendor/; they are references, not build dependencies. No upstream source is compiled as part of Pro I Scrypt.
 
 ## Correctness principles
 
 - Check source offsets and size arithmetic before use.
 - Represent source spans as half-open ranges: [start, end).
-- Never treat an embedded NUL byte as end-of-file.
+- Reject invalid IR operands and unsupported operations.
 - Keep target-specific assembly behind a documented ABI.
-- Test each language boundary.
-- Do not claim native code generation or self-hosting until end-to-end tests prove it.
+- Preserve upstream copyright/license notices.
+- Do not claim native executable generation or self-hosting until end-to-end tests prove it.
 
-## CPython runtime integration
+## Current Zig codegen primitive
 
-When CMake finds Python development files, the `proisc` command links against CPython and supports:
+Run: zig test tools/zig/ir.zig
 
-    ./build/proisc --python path/to/script.py
+The tested primitive encodes a signed 32-bit return value into x86-64 bytes and renders a deterministic uppercase HEX dump. Example for 42: B8 2A 00 00 00 C3.
 
-This embeds and executes scripts with CPython. It is a runtime bridge, not a Python-to-Pro-I-Scrypt compiler and not a claim that Python programs are translated into native Pro I Scrypt code. CI installs `python3-dev` and runs a smoke test that verifies `sys.implementation.name == "cpython"`.
-
-On Debian/Ubuntu, install `python3-dev` before configuring. Without development headers, the lexer and compiler foundations still build, while `--python` reports that CPython support was disabled.
+This is a machine-code encoding test, not yet a complete compiler command.
