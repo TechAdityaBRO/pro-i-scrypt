@@ -1,0 +1,144 @@
+name: Pro I Scrypt benchmark matrix
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-time:
+    name: 1 - Build-time baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Measure C and Rust release build time
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, time
+          commands = {
+              "cmake_configure": ["cmake", "-S", ".", "-B", "build-bench", "-DCMAKE_BUILD_TYPE=Release"],
+              "cmake_build": ["cmake", "--build", "build-bench", "--parallel"],
+              "rust_release_build": ["cargo", "build", "--manifest-path", "compiler/rust/Cargo.toml", "--release"],
+          }
+          results = {}
+          for name, command in commands.items():
+              start = time.perf_counter()
+              subprocess.run(command, check=True)
+              results[name + "_seconds"] = round(time.perf_counter() - start, 4)
+          print(json.dumps(results, indent=2))
+          PY
+
+  runtime-throughput:
+    name: 2 - Runtime throughput baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - name: Build CLI
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+      - name: Measure lexer throughput
+        run: python3 benchmarks/measure_cli.py --executable build/proisc --repeat 50000
+
+  memory-and-binary:
+    name: 3 - Memory and binary-size baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - name: Build CLI
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+      - name: Report executable size
+        run: |
+          stat --printf='proisc_binary_bytes=%s\n' build/proisc
+          size build/proisc
+      - name: Measure peak resident memory
+        run: |
+          python3 -c "from pathlib import Path; Path('bench-input.proisc').write_bytes(b'let value = 42;\\n' * 50000)"
+          /usr/bin/time -v build/proisc --tokens bench-input.proisc >/dev/null
+          rm -f bench-input.proisc
+
+  gpu:
+    name: 4 - Triton GPU availability and backend validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run CPU-safe Triton wrapper validation
+        run: python -m unittest discover -s tests/gpu -v
+      - name: Report real GPU execution availability
+        run: |
+          if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+            echo "A CUDA device is visible. A real kernel run still requires compatible PyTorch and Triton packages."
+            echo "GPU detected; kernel execution is not claimed by this CPU-only hosted job." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "SKIPPED: GitHub-hosted runner has no supported GPU; CPU fallback and validation tests passed."
+            echo "GPU kernel benchmark: SKIPPED (no supported GPU runner)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  correctness:
+    name: 5 - Cross-component correctness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Install C, Ada and Zig dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential gnat
+          python -m pip install ziglang==0.13.0
+      - name: C and assembly tests
+        run: cmake -S . -B build-check -DCMAKE_BUILD_TYPE=Release && cmake --build build-check --parallel && ctest --test-dir build-check --output-on-failure
+      - name: Rust core checks
+        run: |
+          cargo fmt --manifest-path compiler/rust/Cargo.toml -- --check
+          cargo test --manifest-path compiler/rust/Cargo.toml
+          cargo clippy --manifest-path compiler/rust/Cargo.toml --all-targets -- -D warnings
+      - name: Zig checks
+        run: |
+          python -m ziglang test tools/zig/source_span.zig
+          python -m ziglang test tools/zig/ir.zig
+      - name: Ada checks
+        run: |
+          mkdir -p build-ada && cd build-ada
+          gnatmake -gnat2022 -I../compiler/ada -o test_identifier_check ../compiler/ada/test_identifier_check.adb
+          ./test_identifier_check
+          gnatmake -gnat2022 -I../compiler/ada -o test_type_rules ../compiler/ada/test_type_rules.adb
+          ./test_type_rules
+      - name: Triton wrapper validation
+        run: python -m unittest discover -s tests/gpu -v
+      - name: Record unintegrated language layers
+        run: |
+          echo "Blood and Rattle source snapshots are not yet compiled by CI; no performance comparison against either is claimed." >> "$GITHUB_STEP_SUMMARY"
