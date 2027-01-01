@@ -2,62 +2,35 @@
 
 **A programming language and compiler platform — not an IDE.**
 
-Pro I Scrypt is at the beginning of its implementation. This first milestone establishes a portable C17 compiler foundation: a source lexer, a command-line token inspection tool, automated tests, and CI.
+Pro I Scrypt is an early-stage compiler project. It contains a C17 lexer and token-inspection tool, with initial Zig, Ada, and x86-64 assembly compiler-support modules. Blood is being studied as an architectural reference for a future self-hosted compiler.
 
-## Current status
+## Language responsibilities
 
-- [x] C17 project and CMake build
-- [x] Lexer for identifiers, integer literals, strings, keywords, punctuation, and operators
-- [x] `//` line comments and source line/column tracking
-- [x] Diagnostics for invalid characters and unterminated strings
-- [x] Lexer unit tests and GitHub Actions CI
-- [ ] Parser and syntax tree
-- [ ] Type checker and semantic analysis
-- [ ] Intermediate representation
-- [ ] Code generation and runtime
+- C17: portable lexer and bootstrap command-line tool.
+- Zig: checked low-level compiler utilities and source-span handling.
+- Ada: semantic-analysis support and validation.
+- x86-64 assembly: isolated target-specific backend primitives.
+- Blood: planned self-hosted compiler pipeline; not yet implemented.
 
-This is an early development build. It is not yet a complete programming language and does not compile programs into executable binaries.
+These are foundations, not a claim that Pro I Scrypt can already compile complete programs into executables.
 
-## Build
+## Build C and assembly
 
-Requirements: a C17 compiler and CMake 3.16 or newer.
+    cmake -S . -B build
+    cmake --build build
+    ctest --test-dir build --output-on-failure
 
-```sh
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+## Test Zig utilities (Zig 0.13.0)
+
+    zig test tools/zig/source_span.zig
+
+## Test Ada semantic support (GNAT)
+
+    gnatmake -gnat2022 -Icompiler/ada -o test_identifier_check compiler/ada/test_identifier_check.adb
+    ./test_identifier_check
 
 ## Inspect tokens
 
-Create a source file such as:
+    ./build/proisc --tokens example.pro
 
-```text
-let answer = 42;
-
-fn greet(name) -> true {
-    return "hello";
-}
-```
-
-Run:
-
-```sh
-./build/proisc --tokens example.pro
-```
-
-On Windows, run `proisc.exe` from the build directory.
-
-## Project milestones
-
-1. Lexer and diagnostics
-2. Parser and syntax tree
-3. Semantic analysis and type checking
-4. Intermediate representation
-5. Native code generation and runtime
-
-The syntax is intentionally small at this stage and may evolve as the parser and language specification are developed.
-
-## License
-
-See [LICENSE](LICENSE).
+See compiler/README.md for component boundaries and the roadmap.
