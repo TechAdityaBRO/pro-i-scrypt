@@ -28,3 +28,13 @@ Blood is an architectural reference for self-hosting, explicit ownership, verifi
 - Keep target-specific assembly behind a documented ABI.
 - Test each language boundary.
 - Do not claim native code generation or self-hosting until end-to-end tests prove it.
+
+## CPython runtime integration
+
+When CMake finds Python development files, the `proisc` command links against CPython and supports:
+
+    ./build/proisc --python path/to/script.py
+
+This embeds and executes scripts with CPython. It is a runtime bridge, not a Python-to-Pro-I-Scrypt compiler and not a claim that Python programs are translated into native Pro I Scrypt code. CI installs `python3-dev` and runs a smoke test that verifies `sys.implementation.name == "cpython"`.
+
+On Debian/Ubuntu, install `python3-dev` before configuring. Without development headers, the lexer and compiler foundations still build, while `--python` reports that CPython support was disabled.
