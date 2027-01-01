@@ -13,10 +13,7 @@ jobs:
   c-and-assembly:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the exact event commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -27,10 +24,7 @@ jobs:
   zig:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the exact event commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
@@ -40,10 +34,7 @@ jobs:
   ada:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the exact event commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
       - name: Install GNAT
         run: |
           sudo apt-get update
