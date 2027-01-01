@@ -31,6 +31,11 @@ enable_testing()
 add_executable(lexer_tests tests/test_lexer.c)
 target_link_libraries(lexer_tests PRIVATE proisc_lexer)
 add_test(NAME lexer_tests COMMAND lexer_tests)
+add_test(NAME cli_check_valid
+  COMMAND proisc --check ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_valid.proisc)
+add_test(NAME cli_check_invalid
+  COMMAND proisc --check ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_invalid.proisc)
+set_tests_properties(cli_check_invalid PROPERTIES WILL_FAIL TRUE)
 
 if(Python3_Development_FOUND)
   add_test(NAME cpython_runtime_smoke
