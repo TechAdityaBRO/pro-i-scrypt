@@ -11,6 +11,7 @@ Pro I Scrypt is an early-stage compiler project. It contains a C17 lexer and tok
 - Ada: semantic-analysis support and validation.
 - x86-64 assembly: isolated target-specific backend primitives.
 - Blood: planned self-hosted compiler pipeline; not yet implemented.
+- CPython: optional embedded Python runtime for executing `.py` scripts; this is not Python-to-Pro-I-Scrypt compilation.
 
 These are foundations, not a claim that Pro I Scrypt can already compile complete programs into executables.
 

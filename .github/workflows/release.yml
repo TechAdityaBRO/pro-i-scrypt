@@ -23,6 +23,8 @@ jobs:
     name: Build, test, and publish Linux x86_64 CLI
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - name: Install build tools
         run: |
