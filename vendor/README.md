@@ -7,7 +7,8 @@ This directory contains small, unmodified starting snapshots from two permissive
 - Upstream: https://github.com/anomalyco/blood
 - Upstream path: compiler/syntax/nodes.blood
 - License: MIT; see blood/LICENSE.
-- Purpose: reference for AST/meta-node naming and compiler front-end architecture.
+- Intended Pro I Scrypt responsibility: 30% architecture target for the language front end, semantic analysis and compiler transformations.
+- Current status: one small reference snapshot only; no complete Blood front end is integrated.
 
 ## Rattle
 - File: rattle/span.rt
@@ -15,10 +16,15 @@ This directory contains small, unmodified starting snapshots from two permissive
 - Upstream path: rattle/compiler/base/src/span.rt
 - License: Apache-2.0; see rattle/LICENSE.
 - Notices: see rattle/NOTICE and rattle/RATTLE-NOTICE.
-- Purpose: reference for explicit source ranges and contract-oriented compiler invariants.
+- Intended Pro I Scrypt responsibility: 30% architecture target for typed IR, contracts, invariants and validation.
+- Current status: one small reference snapshot only; no complete Rattle IR/proof pipeline is integrated.
+
+## Rust core target
+
+The Rust crate is intended to own 40% of the architecture: runtime orchestration, shared interfaces, diagnostics and backend selection. It must not replace Blood's front end or Rattle's typed-IR/contract responsibilities.
 
 ## Integration status
 
 These snapshots remain in their original languages (Blood and Rattle), not C, Zig, or Ada modules. They are intentionally not compiled by current CI. Rattle's source depends on its AnTT contracts/specification environment. The current native Pro I Scrypt modules are original implementations and do not require either upstream toolchain.
 
-When modifying a vendored file, retain upstream copyright/license notices and add a clear modification notice. Prefer porting behavior into native Pro I Scrypt modules when direct integration would pull in a large unrelated runtime or proof system.
+When modifying a vendored file, retain upstream copyright/license notices and add a clear modification notice. Prefer direct language-layer integration over translating large portions of Blood or Rattle into Rust.
