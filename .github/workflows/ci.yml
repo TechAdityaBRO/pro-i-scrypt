@@ -1,18 +1,33 @@
-name: C compiler checks
+name: Compiler foundation checks
 on:
-  push:
-    branches: [main, "feat/**"]
-  pull_request:
-    branches: [main]
+ push:
+  branches: [main, "feat/**"]
+ pull_request:
+  branches: [main]
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build --parallel
-      - name: Run tests
-        run: ctest --test-dir build --output-on-failure
+ c-and-assembly:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+   - run: cmake --build build --parallel
+   - run: ctest --test-dir build --output-on-failure
+ zig:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - uses: actions/setup-python@v5
+     with:
+      python-version: "3.x"
+   - run: python -m pip install ziglang==0.13.0
+   - run: python -m ziglang test tools/zig/source_span.zig
+ ada:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - run: sudo apt-get update && sudo apt-get install -y gnat
+   - run: |
+      mkdir -p build-ada
+      cd build-ada
+      gnatmake -gnat2022 -I../compiler/ada -o test_identifier_check ../compiler/ada/test_identifier_check.adb
+      ./test_identifier_check
