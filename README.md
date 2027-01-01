@@ -2,17 +2,19 @@
 
 **A programming language and compiler platform — not an IDE.**
 
-Pro I Scrypt is an early-stage compiler project with a C17 lexer/bootstrap, Zig compiler utilities and a first x86-64 machine-code encoding primitive, Ada semantic rules, and Blood/Rattle architecture references.
+Pro I Scrypt is an early-stage compiler project with a C17 lexer/bootstrap, Rust compiler-core primitives, Zig IR/code-emission utilities, Ada semantic rules, a Mojo constant-folding prototype, and Blood/Rattle architecture references.
 
 ## Compiler components
 - C17: portable lexer and command-line bootstrap.
-- Zig: source spans, typed-IR foundations, x86-64 byte encoding and HEX output.
+- Rust: validated source spans and structured diagnostics.
+- Zig: initial typed-IR/code-emission primitives, x86-64 byte encoding and HEX output.
 - Ada: identifier validation and initial type-compatibility rules.
+- Mojo: checked signed-32-bit constant-folding prototype (not yet wired into the compiler pipeline).
 - x86-64: target instruction encoding and ABI primitives.
 - Blood: long-term self-hosting and compiler-pass architecture reference.
 - Rattle: contract-oriented IR and invariant research reference.
 
-The current codegen primitive handles only a signed 32-bit constant-return function. It is not yet a complete source-to-executable compiler; parser, general typed IR, full semantic integration, object emission and linking remain future stages.
+The current codegen primitive handles only a signed 32-bit constant-return function. The project is not yet a complete source-to-executable compiler; a connected parser, general typed IR, full semantic integration, object emission and linking remain future stages.
 
 ## Build C and assembly
     cmake -S . -B build
@@ -28,5 +30,16 @@ The current codegen primitive handles only a signed 32-bit constant-return funct
     ./test_identifier_check
     gnatmake -gnat2022 -Icompiler/ada -o test_type_rules compiler/ada/test_type_rules.adb
     ./test_type_rules
+
+## Test Rust compiler core
+    cargo fmt --manifest-path compiler/rust/Cargo.toml -- --check
+    cargo test --manifest-path compiler/rust/Cargo.toml
+    cargo clippy --manifest-path compiler/rust/Cargo.toml --all-targets -- -D warnings
+
+## Run Mojo constant-folding prototype
+Install the Mojo SDK, then run:
+    mojo run tools/mojo/constant_fold.mojo
+
+Mojo is currently an optional local tool because its SDK is not yet pinned in hosted CI.
 
 See compiler/README.md for component boundaries and the roadmap.
