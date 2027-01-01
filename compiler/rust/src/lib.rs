@@ -1,7 +1,8 @@
-//! Small, dependency-free compiler primitives for Pro I Scrypt.
+//! Pro I Scrypt's small runtime core.
 //!
-//! These types are designed to become the shared source-location and diagnostic
-//! layer as the parser and semantic pipeline are connected.
+//! This crate owns backend-neutral policy and shared runtime data. Language
+//! front ends and IR implementations belong to the Blood and Rattle layers;
+//! GPU kernel compilation is delegated to the optional Triton backend.
 
 use std::fmt;
 
@@ -56,7 +57,7 @@ pub enum Severity {
     Note,
 }
 
-/// A structured diagnostic. Rendering is intentionally left to the CLI layer.
+/// A structured diagnostic. Rendering is owned by the host CLI.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Diagnostic {
     pub severity: Severity,
@@ -81,6 +82,38 @@ impl Diagnostic {
         span: Option<SourceSpan>,
     ) -> Self {
         Self::new(Severity::Error, code, message, span)
+    }
+}
+
+/// Execution destination selected by the runtime core.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ComputeBackend {
+    Cpu,
+    TritonGpu,
+}
+
+/// Runtime facts supplied by device discovery; no GPU is assumed to exist.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ComputeCapabilities {
+    pub triton_available: bool,
+    pub gpu_available: bool,
+    /// Minimum element count at which dispatch may consider GPU execution.
+    pub min_gpu_elements: usize,
+}
+
+/// Conservative dispatch: use CPU for empty/small work or unavailable devices.
+pub fn select_compute_backend(
+    elements: usize,
+    capabilities: ComputeCapabilities,
+) -> ComputeBackend {
+    if elements > 0
+        && elements >= capabilities.min_gpu_elements
+        && capabilities.triton_available
+        && capabilities.gpu_available
+    {
+        ComputeBackend::TritonGpu
+    } else {
+        ComputeBackend::Cpu
     }
 }
 
@@ -120,5 +153,31 @@ mod tests {
         assert_eq!(diagnostic.code, "E0001");
         assert_eq!(diagnostic.message, "unexpected token");
         assert_eq!(diagnostic.span, Some(span));
+    }
+
+    fn gpu_caps() -> ComputeCapabilities {
+        ComputeCapabilities {
+            triton_available: true,
+            gpu_available: true,
+            min_gpu_elements: 4096,
+        }
+    }
+
+    #[test]
+    fn empty_and_small_work_stay_on_cpu() {
+        assert_eq!(select_compute_backend(0, gpu_caps()), ComputeBackend::Cpu);
+        assert_eq!(select_compute_backend(4095, gpu_caps()), ComputeBackend::Cpu);
+    }
+
+    #[test]
+    fn large_work_uses_triton_only_when_both_gpu_and_triton_exist() {
+        assert_eq!(
+            select_compute_backend(4096, gpu_caps()),
+            ComputeBackend::TritonGpu
+        );
+        let no_gpu = ComputeCapabilities { gpu_available: false, ..gpu_caps() };
+        assert_eq!(select_compute_backend(9000, no_gpu), ComputeBackend::Cpu);
+        let no_triton = ComputeCapabilities { triton_available: false, ..gpu_caps() };
+        assert_eq!(select_compute_backend(9000, no_triton), ComputeBackend::Cpu);
     }
 }
