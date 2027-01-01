@@ -20,7 +20,8 @@ static char *read_file(const char *path, size_t *length) {
 }
 
 int main(int argc, char **argv) {
-    if (argc == 3 && strcmp(argv[1], "--tokens") == 0) {
+    if (argc == 3 && (strcmp(argv[1], "--tokens") == 0 || strcmp(argv[1], "--check") == 0)) {
+        const int print_tokens = strcmp(argv[1], "--tokens") == 0;
         size_t length = 0;
         char *source = read_file(argv[2], &length);
         if (!source) return 1;
@@ -31,9 +32,11 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "%s:%u:%u: %s\n", argv[2], token.line, token.column, lexer.error);
                 free(source); return 1;
             }
-            printf("%-16s %u:%u", token_type_name(token.type), token.line, token.column);
-            if (token.type != TOKEN_EOF) { printf("  "); fwrite(source + token.start, 1, token.length, stdout); }
-            putchar('\n');
+            if (print_tokens) {
+                printf("%-16s %u:%u", token_type_name(token.type), token.line, token.column);
+                if (token.type != TOKEN_EOF) { printf("  "); fwrite(source + token.start, 1, token.length, stdout); }
+                putchar('\n');
+            }
             if (token.type == TOKEN_EOF) break;
         }
         free(source); return 0;
@@ -46,6 +49,6 @@ int main(int argc, char **argv) {
         return 2;
 #endif
     }
-    fprintf(stderr, "Usage: proisc --tokens <source-file> | --python <script.py>\n");
+    fprintf(stderr, "Usage: proisc --tokens <source-file> | --check <source-file> | --python <script.py>\n");
     return 2;
 }
