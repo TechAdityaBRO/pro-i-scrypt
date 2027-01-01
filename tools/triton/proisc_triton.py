@@ -1,7 +1,7 @@
 """Optional Triton GPU kernels for Pro I Scrypt.
 
-The module imports cleanly on CPU-only machines. GPU execution is used only
-when PyTorch, Triton, and a compatible GPU runtime are available.
+The module imports cleanly on CPU-only machines. PyTorch remains usable when
+Triton is absent; GPU kernel execution is strictly optional.
 """
 
 from __future__ import annotations
@@ -21,9 +21,18 @@ def validate_block_size(block_size: int) -> None:
 
 try:
     import torch
+except ImportError:
+    torch = None
+
+try:
     import triton
     import triton.language as tl
+except ImportError:
+    triton = None
+    tl = None
 
+_vector_add_kernel = None
+if torch is not None and triton is not None:
     @triton.jit
     def _vector_add_kernel(
         x_ptr,
@@ -38,14 +47,9 @@ try:
         y = tl.load(y_ptr + offsets, mask=mask, other=0)
         tl.store(out_ptr + offsets, x + y, mask=mask)
 
-except ImportError:
-    torch = None
-    triton = None
-    _vector_add_kernel = None
-
 
 def is_available() -> bool:
-    """Return true only when Triton and a CUDA-compatible device runtime exist."""
+    """Return true only when Triton and a compatible GPU runtime are available."""
     return (
         torch is not None
         and triton is not None
@@ -57,12 +61,12 @@ def vector_add(x, y, *, min_gpu_elements: int = 4096, block_size: int = 1024):
     """Add equal-shaped tensors, preferring Triton for sufficiently large GPU work.
 
     CPU tensors and small workloads use PyTorch's regular addition. If Triton
-    is not installed, GPU tensors also use PyTorch's fallback implementation.
+    is missing or the dtype is not supported by this kernel, PyTorch is used.
     """
     if torch is None:
         raise RuntimeError("vector_add requires PyTorch; install a compatible PyTorch build")
 
-    if not hasattr(x, "shape") or not hasattr(y, "shape"):
+    if not isinstance(x, torch.Tensor) or not isinstance(y, torch.Tensor):
         raise TypeError("x and y must be PyTorch tensors")
 
     validate_vector_shapes(tuple(x.shape), tuple(y.shape))
