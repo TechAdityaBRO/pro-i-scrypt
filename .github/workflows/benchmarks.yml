@@ -142,3 +142,28 @@ jobs:
       - name: Record unintegrated language layers
         run: |
           echo "Blood and Rattle source snapshots are not yet compiled by CI; no performance comparison against either is claimed." >> "$GITHUB_STEP_SUMMARY"
+
+  ai-mcp-validation:
+    name: AI skills and MCP server validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install MCP SDK
+        run: python -m pip install -r tools/mcp_server/requirements.txt
+      - name: Validate Python sources
+        run: python -m compileall -q tools/mcp_server benchmarks
+      - name: Validate MCP server imports
+        run: python -c "from tools.mcp_server.server import mcp; print('Pro I Scrypt MCP server import OK')"
+      - name: Validate agent skill metadata
+        run: |
+          test -s .agents/skills/proisc-compiler-optimization/SKILL.md
+          test -s .agents/skills/proisc-gpu-triton/SKILL.md
+          test -s .agents/skills/proisc-ai-mcp/SKILL.md
+          python -m json.tool .mcp.json >/dev/null

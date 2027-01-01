@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible smoke benchmark for the current Pro I Scrypt CLI lexer.
 
-This measures only the implemented C CLI tokenizer. It is not a Rust/Blood
+This measures only the implemented C CLI tokenizer in quiet validation mode. It is not a Rust/Blood
 comparison and must not be presented as a whole-compiler benchmark.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ def main() -> int:
         input_bytes = source.stat().st_size
         started = time.perf_counter()
         subprocess.run(
-            [str(executable), "--tokens", str(source)],
+            [str(executable), "--check", str(source)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             check=True,
