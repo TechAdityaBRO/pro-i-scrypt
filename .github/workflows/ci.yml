@@ -42,6 +42,7 @@ jobs:
           python-version: "3.x"
       - run: python -m pip install ziglang==0.13.0
       - run: python -m ziglang test tools/zig/source_span.zig
+      - run: python -m ziglang test tools/zig/ir.zig
 
   ada:
     runs-on: ubuntu-latest
@@ -55,9 +56,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gnat
-      - name: Build and test Ada module
+      - name: Build and test Ada modules
         run: |
           mkdir -p build-ada
           cd build-ada
           gnatmake -gnat2022 -I../compiler/ada -o test_identifier_check ../compiler/ada/test_identifier_check.adb
           ./test_identifier_check
+          gnatmake -gnat2022 -I../compiler/ada -o test_type_rules ../compiler/ada/test_type_rules.adb
+          ./test_type_rules
