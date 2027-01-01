@@ -22,10 +22,12 @@ pub enum SpanError {
 impl fmt::Display for SpanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Reversed { start, end } =>
-                write!(f, "span start {start} exceeds end {end}"),
-            Self::OutOfBounds { end, source_len } =>
-                write!(f, "span end {end} exceeds source length {source_len}"),
+            Self::Reversed { start, end } => {
+                write!(f, "span start {start} exceeds end {end}")
+            }
+            Self::OutOfBounds { end, source_len } => {
+                write!(f, "span end {end} exceeds source length {source_len}")
+            }
         }
     }
 }
@@ -44,10 +46,21 @@ impl SourceSpan {
         Ok(Self { start, end })
     }
 
-    pub fn start(self) -> usize { self.start }
-    pub fn end(self) -> usize { self.end }
-    pub fn len(self) -> usize { self.end - self.start }
-    pub fn is_empty(self) -> bool { self.start == self.end }
+    pub fn start(self) -> usize {
+        self.start
+    }
+
+    pub fn end(self) -> usize {
+        self.end
+    }
+
+    pub fn len(self) -> usize {
+        self.end - self.start
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.start == self.end
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -73,7 +86,12 @@ impl Diagnostic {
         message: impl Into<String>,
         span: Option<SourceSpan>,
     ) -> Self {
-        Self { severity, code: code.into(), message: message.into(), span }
+        Self {
+            severity,
+            code: code.into(),
+            message: message.into(),
+            span,
+        }
     }
 
     pub fn error(
@@ -141,7 +159,10 @@ mod tests {
     fn rejects_span_past_source_end() {
         assert_eq!(
             SourceSpan::new(2, 9, 8),
-            Err(SpanError::OutOfBounds { end: 9, source_len: 8 })
+            Err(SpanError::OutOfBounds {
+                end: 9,
+                source_len: 8
+            })
         );
     }
 
@@ -166,7 +187,10 @@ mod tests {
     #[test]
     fn empty_and_small_work_stay_on_cpu() {
         assert_eq!(select_compute_backend(0, gpu_caps()), ComputeBackend::Cpu);
-        assert_eq!(select_compute_backend(4095, gpu_caps()), ComputeBackend::Cpu);
+        assert_eq!(
+            select_compute_backend(4095, gpu_caps()),
+            ComputeBackend::Cpu
+        );
     }
 
     #[test]
@@ -175,9 +199,15 @@ mod tests {
             select_compute_backend(4096, gpu_caps()),
             ComputeBackend::TritonGpu
         );
-        let no_gpu = ComputeCapabilities { gpu_available: false, ..gpu_caps() };
+        let no_gpu = ComputeCapabilities {
+            gpu_available: false,
+            ..gpu_caps()
+        };
         assert_eq!(select_compute_backend(9000, no_gpu), ComputeBackend::Cpu);
-        let no_triton = ComputeCapabilities { triton_available: false, ..gpu_caps() };
+        let no_triton = ComputeCapabilities {
+            triton_available: false,
+            ..gpu_caps()
+        };
         assert_eq!(select_compute_backend(9000, no_triton), ComputeBackend::Cpu);
     }
 }
