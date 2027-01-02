@@ -30,6 +30,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake
+      - name: Install Blood native compiler dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm
+      - name: Bootstrap, check, test and compile the pinned Blood compiler
+        run: bash tools/blood/build_ci.sh "$RUNNER_TEMP/blood-compiler"
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -54,19 +60,22 @@ jobs:
           test -s build/proisc
           mkdir -p dist
           cp build/proisc dist/proisc
+          install -m 0755 "$RUNNER_TEMP/blood-compiler" dist/blood
+          tar -czf "dist/blood-compiler-${VERSION}-linux-x86_64.tar.gz" -C dist blood
+          (cd dist && sha256sum "blood-compiler-${VERSION}-linux-x86_64.tar.gz" > "blood-compiler-${VERSION}-linux-x86_64.tar.gz.sha256")
           cp README.md LICENSE dist/
           cat > dist/BUILD-INFO.txt <<EOF
           Pro I Scrypt ${VERSION}
           Target: Linux x86_64
-          Artifact: proisc token-inspection CLI
-          Build type: CMake Release
-          Tests: CTest passed before packaging
+          Artifacts: proisc CLI and Blood compiler (Linux x86_64)
+          Build type: CMake Release plus pinned Blood seed bootstrap
+          Tests: CTest, Blood compiler checks, focused Blood regression tests, and Blood self-build passed before packaging
           Source commit: ${GITHUB_SHA}
 
           Scope note: this is an early compiler foundation release.
           It is not a complete source-to-native-code compiler yet.
           EOF
-          tar -czf "dist/pro-i-scrypt-${VERSION}-linux-x86_64.tar.gz" -C dist proisc README.md LICENSE BUILD-INFO.txt
+          tar -czf "dist/pro-i-scrypt-${VERSION}-linux-x86_64.tar.gz" -C dist proisc blood README.md LICENSE BUILD-INFO.txt
           (cd dist && sha256sum "pro-i-scrypt-${VERSION}-linux-x86_64.tar.gz" BUILD-INFO.txt > SHA256SUMS)
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -79,3 +88,5 @@ jobs:
             dist/*.tar.gz
             dist/SHA256SUMS
             dist/BUILD-INFO.txt
+            dist/blood-compiler-*.tar.gz
+            dist/blood-compiler-*.tar.gz.sha256
