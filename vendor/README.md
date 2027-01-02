@@ -1,30 +1,30 @@
-# Vendored compiler references
+# Blood compiler references and upstream source
 
-This directory contains small, unmodified starting snapshots from two permissively licensed compiler projects. These files are reference/vendor inputs, not yet part of the Pro I Scrypt build.
+The existing `vendor/blood/` directory contains a small, licensed reference snapshot only. The complete Blood repository is much larger, so this PR adds a reproducible pinned-source import rather than pretending that the small snapshot is the full compiler.
 
-## Blood
-- File: blood/nodes.blood
-- Upstream: https://github.com/anomalyco/blood
-- Upstream path: compiler/syntax/nodes.blood
-- License: MIT; see blood/LICENSE.
-- Intended Pro I Scrypt responsibility: 30% architecture target for the language front end, semantic analysis and compiler transformations.
-- Current status: one small reference snapshot only; no complete Blood front end is integrated.
+## Full upstream source
 
-## Rattle
-- File: rattle/span.rt
-- Upstream: https://github.com/anthropics/rattle
-- Upstream path: rattle/compiler/base/src/span.rt
-- License: Apache-2.0; see rattle/LICENSE.
-- Notices: see rattle/NOTICE and rattle/RATTLE-NOTICE.
-- Intended Pro I Scrypt responsibility: 30% architecture target for typed IR, contracts, invariants and validation.
-- Current status: one small reference snapshot only; no complete Rattle IR/proof pipeline is integrated.
+- Repository: https://github.com/anomalyco/blood
+- Branch observed at import: `dev`
+- Pinned commit: `d59c051bc1af1203b892968a2342cf1a25c38ca1`
+- License: MIT; retain the upstream `LICENSE` and copyright notices.
+- Import command: `tools/blood/fetch_upstream.sh`
+- Default local destination: `vendor/blood-upstream/` (ignored by Git so upstream files are not accidentally mixed into Pro I Scrypt commits).
+- CI workflow: **Blood upstream import**; it packages the exact source revision as a downloadable workflow artifact.
 
-## Rust core target
+## Why pin instead of tracking dev?
 
-The Rust crate is intended to own 40% of the architecture: runtime orchestration, shared interfaces, diagnostics and backend selection. It must not replace Blood's front end or Rattle's typed-IR/contract responsibilities.
+A moving branch makes compiler behavior and benchmarks irreproducible. The import script checks out one exact commit. Updating the pin must be a deliberate reviewed change.
 
-## Integration status
+## Security, speed and accuracy plan
 
-These snapshots remain in their original languages (Blood and Rattle), not C, Zig, or Ada modules. They are intentionally not compiled by current CI. Rattle's source depends on its AnTT contracts/specification environment. The current native Pro I Scrypt modules are original implementations and do not require either upstream toolchain.
+The imported upstream tree is kept unchanged. Hardening and optimisation must be added as separate, reviewable patches so upstream behavior remains easy to compare.
 
-When modifying a vendored file, retain upstream copyright/license notices and add a clear modification notice. Prefer direct language-layer integration over translating large portions of Blood or Rattle into Rust.
+1. Establish a buildable baseline from this exact source revision.
+2. Run upstream parser, type-checker, ownership, compiler and runtime tests before changing behavior.
+3. Add fuzz/property and regression tests around parsing, name resolution, type checking, ownership and code generation.
+4. Audit unsafe/native boundaries, bounds handling, filesystem/process access and dependency/toolchain inputs.
+5. Profile representative workloads first; optimise measured hot paths only.
+6. Compare output and diagnostics against unmodified upstream for accuracy; compare performance on identical workloads and hardware.
+
+**Current status:** this PR provides reproducible access to the complete upstream source. It does not yet claim that Pro I Scrypt builds Blood, has hardened it, or is faster than C/Rust. Those claims require passing tests and measured results.
