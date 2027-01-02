@@ -1,0 +1,70 @@
+name: Blood compiler build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/blood/**"
+      - "vendor/BLOOD_UPSTREAM.md"
+      - ".github/workflows/blood-compiler.yml"
+      - ".github/workflows/release.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/blood/**"
+      - "vendor/BLOOD_UPSTREAM.md"
+      - ".github/workflows/blood-compiler.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blood-compiler-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-blood:
+    name: Bootstrap, check, test and compile Blood
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install native compiler dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm
+      - name: Bootstrap and compile the pinned Blood compiler
+        run: tools/blood/build_ci.sh "$RUNNER_TEMP/blood-compiler"
+      - name: Package compiled Blood compiler
+        run: |
+          install -D -m 0755 "$RUNNER_TEMP/blood-compiler" "$RUNNER_TEMP/dist/blood"
+          printf 'Upstream commit: d59c051bc1af1203b892968a2342cf1a25c38ca1\nSeed: v0.0.30\n' > "$RUNNER_TEMP/dist/BUILD-INFO.txt"
+          tar -czf "$RUNNER_TEMP/blood-compiler-linux-x86_64.tar.gz" -C "$RUNNER_TEMP/dist" blood BUILD-INFO.txt
+          sha256sum "$RUNNER_TEMP/blood-compiler-linux-x86_64.tar.gz" > "$RUNNER_TEMP/blood-compiler-linux-x86_64.tar.gz.sha256"
+      - name: Upload compiled Blood compiler
+        uses: actions/upload-artifact@v4
+        with:
+          name: blood-compiler-linux-x86_64
+          path: |
+            ${{ runner.temp }}/blood-compiler-linux-x86_64.tar.gz
+            ${{ runner.temp }}/blood-compiler-linux-x86_64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish build receipt
+        run: |
+          {
+            echo "### Blood compiler build: PASS"
+            echo "- Upstream: anomalyco/blood"
+            echo "- Commit: d59c051bc1af1203b892968a2342cf1a25c38ca1"
+            echo "- Seed: v0.0.30 (SHA-256 verified)"
+            echo "- Ran: `blood check compiler/`"
+            echo "- Ran focused syntax and ownership regression tests"
+            echo "- Ran: `blood build --dev blood.drive.main`"
+            cat "$RUNNER_TEMP/blood-compiler-linux-x86_64.tar.gz.sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
