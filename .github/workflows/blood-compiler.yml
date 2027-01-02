@@ -40,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld llvm
       - name: Bootstrap and compile the pinned Blood compiler
-        run: tools/blood/build_ci.sh "$RUNNER_TEMP/blood-compiler"
+        run: bash tools/blood/build_ci.sh "$RUNNER_TEMP/blood-compiler"
       - name: Package compiled Blood compiler
         run: |
           install -D -m 0755 "$RUNNER_TEMP/blood-compiler" "$RUNNER_TEMP/dist/blood"
