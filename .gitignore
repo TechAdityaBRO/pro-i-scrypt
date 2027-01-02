@@ -4,3 +4,4 @@ cmake-build-*/
 *.obj
 *.exe
 *.pdb
+vendor/blood-upstream/

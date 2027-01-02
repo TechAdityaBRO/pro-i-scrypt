@@ -1,0 +1,55 @@
+name: Blood upstream import
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "vendor/BLOOD_UPSTREAM.md"
+      - "tools/blood/**"
+      - ".github/workflows/blood-upstream.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "vendor/BLOOD_UPSTREAM.md"
+      - "tools/blood/**"
+      - ".github/workflows/blood-upstream.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-package:
+    name: Fetch pinned Blood source and publish source archive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+      - name: Fetch and verify the complete upstream source
+        run: tools/blood/fetch_upstream.sh "$RUNNER_TEMP/blood-upstream"
+      - name: Create source archive
+        run: |
+          git -C "$RUNNER_TEMP/blood-upstream" archive --format=tar --prefix=blood/ HEAD | gzip -n > "$RUNNER_TEMP/blood-source.tar.gz"
+          sha256sum "$RUNNER_TEMP/blood-source.tar.gz" | tee "$RUNNER_TEMP/blood-source.tar.gz.sha256"
+      - name: Upload complete Blood source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: blood-source-d59c051bc1af1203b892968a2342cf1a25c38ca1
+          path: |
+            ${{ runner.temp }}/blood-source.tar.gz
+            ${{ runner.temp }}/blood-source.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish source provenance
+        run: |
+          {
+            echo "### Blood source import"
+            echo "- Repository: https://github.com/anomalyco/blood"
+            echo "- Commit: `d59c051bc1af1203b892968a2342cf1a25c38ca1`"
+            echo "- Archive SHA-256:"
+            cat "$RUNNER_TEMP/blood-source.tar.gz.sha256"
+            echo "- Full source is available in the `blood-source-*` workflow artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
