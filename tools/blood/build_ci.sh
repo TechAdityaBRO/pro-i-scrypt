@@ -15,7 +15,7 @@ rm -rf "$ROOT"
 mkdir -p "$ROOT" "$SEED"
 
 echo "== Fetch pinned Blood source =="
-tools/blood/fetch_upstream.sh "$SOURCE"
+bash tools/blood/fetch_upstream.sh "$SOURCE"
 test "$(git -C "$SOURCE" rev-parse HEAD)" = "$BLOOD_COMMIT"
 
 echo "== Install pinned Blood seed compiler =="
