@@ -24,7 +24,8 @@ curl --fail --location --silent --show-error --proto '=https' --proto-redir '=ht
   --output "$ROOT/$SEED_ARCHIVE"
 printf '%s  %s\n' "$SEED_SHA256" "$ROOT/$SEED_ARCHIVE" | sha256sum --check -
 tar -xzf "$ROOT/$SEED_ARCHIVE" -C "$SEED"
-test -x "$SEED/blood"
+test -f "$SEED/blood"
+chmod 0755 "$SEED/blood"
 "$SEED/blood" --version
 
 echo "== Check the actual Blood compiler source =="
